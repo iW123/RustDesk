@@ -26,6 +26,8 @@ import './kb_layout_type_chooser.dart';
 import 'package:flutter_hbb/utils/scale.dart';
 import 'package:flutter_hbb/common/widgets/custom_scale_base.dart';
 
+import 'dart:ui';
+
 enum _ToolbarEdge { top, right, bottom, left }
 
 _ToolbarEdge _parseToolbarEdge(String? s) {
@@ -67,7 +69,7 @@ double _clampToolbarFraction(double fraction, double left, double right) {
 
 Size _toolbarSizeForEdge(_ToolbarEdge edge, Size? measured) {
   final isHorizontal = _isHorizontalEdge(edge);
-  final fallback = isHorizontal ? const Size(360, 40) : const Size(40, 360);
+  final fallback = isHorizontal ? const Size(360, 80) : const Size(80, 360);
   final size = measured ?? fallback;
   final long = size.longestSide;
   final short = size.shortestSide;
@@ -336,18 +338,18 @@ class _ToolbarTheme {
   static const double height = 20.0;
   static const double dividerHeight = 12.0;
 
-  static const double buttonSize = 32;
-  static const double buttonHMargin = 2;
-  static const double buttonVMargin = 6;
-  static const double iconRadius = 8;
+  static const double buttonSize = 40;
+  static const double buttonHMargin = 5;
+  static const double buttonVMargin = 5;
+  static const double iconRadius = 10;
   static const double elevation = 3;
 
   static double dividerSpaceToAction = isWindows ? 8 : 14;
 
   static double menuBorderRadius = isWindows ? 5.0 : 7.0;
   static EdgeInsets menuPadding = isWindows
-      ? EdgeInsets.fromLTRB(4, 12, 4, 12)
-      : EdgeInsets.fromLTRB(6, 14, 6, 14);
+      ? EdgeInsets.fromLTRB(16, 18, 16, 18)
+      : EdgeInsets.fromLTRB(16, 20, 16, 20);
   static const double menuButtonBorderRadius = 3.0;
 
   static Color borderColor(BuildContext context) =>
@@ -377,7 +379,7 @@ class _ToolbarTheme {
     return Container(
       decoration: BoxDecoration(
         border: Border.all(
-          color: borderColor(context),
+          color: Colors.red,
           width: 1,
         ),
         borderRadius: borderRadius,
@@ -771,30 +773,38 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
       final borderRadius = _collapseHandleBorderRadius(edge);
       return Offstage(
         offstage: _dragging.isTrue,
-        child: Material(
-          elevation: _ToolbarTheme.elevation,
-          shadowColor: MyTheme.color(context).shadow,
-          borderRadius: borderRadius,
-          child: _DraggableShowHide(
-            id: widget.id,
-            ffi: widget.ffi,
-            sessionId: widget.ffi.sessionId,
-            dragging: _dragging,
-            fraction: _fraction,
-            edge: _edge,
-            previewEdge: _previewEdge,
-            previewFraction: _previewFraction,
-            toolbarSize: _toolbarSize,
-            markDragEpoch: _markToolbarDragEpoch,
-            syncDockingOptionsAfterDragIfNeeded:
-                _syncDockingOptionsAfterDragIfNeeded,
-            isHorizontal: isHorizontal,
-            multiEdgeEnabled: _multiEdgeEnabled.value,
-            toolbarState: widget.state,
-            setFullscreen: _setFullscreen,
-            setMinimize: _minimize,
-            borderRadius: borderRadius,
-          ),
+        // child: ClipRRect(  //MARK: WU 拖动栏 静止状态
+        //   borderRadius: borderRadius,
+        //   clipBehavior: Clip.antiAlias,
+        //   child: BackdropFilter(
+        //     filter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
+            child: Material(
+              // elevation: _ToolbarTheme.elevation,
+              // shadowColor: MyTheme.color(context).shadow,
+              borderRadius: borderRadius,
+              color: Colors.red.withOpacity(0.08),
+              child: _DraggableShowHide(
+                id: widget.id,
+                ffi: widget.ffi,
+                sessionId: widget.ffi.sessionId,
+                dragging: _dragging,
+                fraction: _fraction,
+                edge: _edge,
+                previewEdge: _previewEdge,
+                previewFraction: _previewFraction,
+                toolbarSize: _toolbarSize,
+                markDragEpoch: _markToolbarDragEpoch,
+                syncDockingOptionsAfterDragIfNeeded:
+                    _syncDockingOptionsAfterDragIfNeeded,
+                isHorizontal: isHorizontal,
+                multiEdgeEnabled: _multiEdgeEnabled.value,
+                toolbarState: widget.state,
+                setFullscreen: _setFullscreen,
+                setMinimize: _minimize,
+                borderRadius: borderRadius,
+              ),
+          //   ),
+          // ),
         ),
       );
     });
@@ -836,19 +846,14 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
 
     toolbarItems
         .add(_ControlMenu(id: widget.id, ffi: widget.ffi, state: widget.state));
-    if (bind.mainGetBuildinOption(key: kOptionHideToolbarDisplaySettings) !=
-        'Y') {
-      toolbarItems.add(_DisplayMenu(
-        id: widget.id,
-        ffi: widget.ffi,
-        state: widget.state,
-        setFullscreen: _setFullscreen,
-      ));
-    }
+    toolbarItems.add(_DisplayMenu(
+      id: widget.id,
+      ffi: widget.ffi,
+      state: widget.state,
+      setFullscreen: _setFullscreen,
+    ));
     // Do not show keyboard for camera connection type.
-    if (widget.ffi.connType == ConnType.defaultConn &&
-        bind.mainGetBuildinOption(key: kOptionHideToolbarKeyboardSettings) !=
-            'Y') {
+    if (widget.ffi.connType == ConnType.defaultConn) {
       toolbarItems.add(_KeyboardMenu(id: widget.id, ffi: widget.ffi));
     }
     toolbarItems.add(_ChatMenu(id: widget.id, ffi: widget.ffi));
@@ -857,43 +862,62 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
     }
     if (!isWeb) toolbarItems.add(_RecordMenu());
     toolbarItems.add(_CloseMenu(id: widget.id, ffi: widget.ffi));
-    final toolbarBorderRadius = BorderRadius.all(Radius.circular(4.0));
+    final BorderRadius toolbarBorderRadius;
+    switch (edge) {
+      case _ToolbarEdge.top:
+        toolbarBorderRadius = const BorderRadius.vertical(
+          bottom: Radius.circular(10.0),
+        );
+        break;
+      case _ToolbarEdge.bottom:
+        toolbarBorderRadius = const BorderRadius.vertical(
+          top: Radius.circular(10.0),
+        );
+        break;
+      case _ToolbarEdge.left:
+        toolbarBorderRadius = const BorderRadius.horizontal(
+          right: Radius.circular(10.0),
+        );
+        break;
+      case _ToolbarEdge.right:
+        toolbarBorderRadius = const BorderRadius.horizontal(
+          left: Radius.circular(10.0),
+        );
+        break;
+    }
     // innerAxis: how the toolbar icons themselves flow.
     // outerAxis: how the toolbar block and the handle stack against each other
     // (perpendicular to the dock edge, so the handle hangs off the interior face).
     final innerAxis = isHorizontal ? Axis.horizontal : Axis.vertical;
     final outerAxis = isHorizontal ? Axis.vertical : Axis.horizontal;
     final spacer = isHorizontal
-        ? SizedBox(width: _ToolbarTheme.buttonHMargin * 2)
-        : SizedBox(height: _ToolbarTheme.buttonHMargin * 2);
-    final toolbarMaterial = Material(
-      elevation: _ToolbarTheme.elevation,
-      shadowColor: MyTheme.color(context).shadow,
-      borderRadius: toolbarBorderRadius,
-      color: Theme.of(context)
-          .menuBarTheme
-          .style
-          ?.backgroundColor
-          ?.resolve(MaterialState.values.toSet()),
-      child: SingleChildScrollView(
-        scrollDirection: innerAxis,
-        child: Theme(
-          data: themeData(),
-          child: _ToolbarTheme.borderWrapper(
-              context,
-              Flex(
-                direction: innerAxis,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  spacer,
-                  ...toolbarItems,
-                  spacer,
-                ],
+        ? SizedBox(width: _ToolbarTheme.buttonHMargin)
+        : SizedBox(height: _ToolbarTheme.buttonVMargin);
+  final toolbarMaterial = ClipRRect(  //MARK: WU 工具栏
+    borderRadius: toolbarBorderRadius,
+    child: BackdropFilter(
+      filter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
+      child: Material(
+        color: Colors.red.withOpacity(0.08),
+        borderRadius: toolbarBorderRadius,
+        child: Padding(
+            padding: const EdgeInsets.all(6.0),
+            // padding: EdgeInsets.symmetric(horizontal: isHorizontal ? 10 : 6, vertical: isHorizontal ? 6 : 10,),
+            child: SingleChildScrollView(
+              scrollDirection: innerAxis,
+              child: Theme(
+                data: themeData(),
+                child: Flex(
+                    direction: innerAxis,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [spacer, ...toolbarItems, spacer],
+                      )
+                ),
               ),
-              toolbarBorderRadius),
         ),
       ),
-    );
+    ),
+  );
     final handle = _buildDraggableCollapse(context, edge, isHorizontal);
     // The handle hangs off the interior face of the toolbar (away from the
     // docked edge), centered along that face by the Flex's default cross-axis
@@ -926,13 +950,15 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
         color: _ToolbarTheme.dividerColor(context),
       ),
       menuBarTheme: MenuBarThemeData(
-          style: MenuStyle(
-        padding: MaterialStatePropertyAll(EdgeInsets.zero),
-        elevation: MaterialStatePropertyAll(0),
-        shape: MaterialStatePropertyAll(BeveledRectangleBorder()),
-      ).copyWith(
-              backgroundColor:
-                  Theme.of(context).menuBarTheme.style?.backgroundColor)),
+        style: MenuStyle(
+          padding: MaterialStatePropertyAll(EdgeInsets.zero),
+          elevation: MaterialStatePropertyAll(0),
+          backgroundColor: MaterialStatePropertyAll(Colors.transparent),
+          surfaceTintColor: MaterialStatePropertyAll(Colors.transparent),
+          shadowColor: MaterialStatePropertyAll(Colors.transparent),
+          shape: MaterialStatePropertyAll(BeveledRectangleBorder()),
+        ),
+      ),
     );
   }
 }
@@ -2841,8 +2867,7 @@ class _ChatMenuState extends State<_ChatMenu> {
 
   @override
   Widget build(BuildContext context) {
-    if (isWeb ||
-        bind.mainGetBuildinOption(key: kOptionHideToolbarVoiceCall) == 'Y') {
+    if (isWeb) {
       return buildTextChatButton();
     } else {
       return _IconSubmenuButton(
@@ -2938,7 +2963,7 @@ class _VoiceCallMenu extends StatelessWidget {
         audioInput,
         Divider(),
         MenuButton(
-          child: Text(translate('Stop voice call')),
+          child: Text(translate('End call')),
           onPressed: () => bind.sessionCloseVoiceCall(sessionId: ffi.sessionId),
           ffi: ffi,
         ),
@@ -3565,6 +3590,7 @@ class _DraggableShowHideState extends State<_DraggableShowHide> {
     final ButtonStyle buttonStyle = ButtonStyle(
       minimumSize: MaterialStateProperty.all(const Size(0, 0)),
       padding: MaterialStateProperty.all(EdgeInsets.zero),
+      backgroundColor: MaterialStatePropertyAll(Colors.transparent),
     );
     final isFullscreen = stateGlobal.fullscreen;
     const double iconSize = 20;
@@ -3607,6 +3633,7 @@ class _DraggableShowHideState extends State<_DraggableShowHide> {
                       ? Icons.fullscreen_exit
                       : Icons.fullscreen,
                   size: iconSize,
+                  color: Colors.white,
                 ),
               ),
             )),
@@ -3620,6 +3647,7 @@ class _DraggableShowHideState extends State<_DraggableShowHide> {
                     child: Icon(
                       Icons.remove,
                       size: iconSize,
+                      color: Colors.white,
                     ),
                   ),
                 ),
@@ -3634,6 +3662,7 @@ class _DraggableShowHideState extends State<_DraggableShowHide> {
                 child: Icon(
                   _toolbarCollapseIcon(widget.edge.value, collapse.isTrue),
                   size: iconSize,
+                  color: Colors.white,
                 ),
               ))),
         ),
@@ -3660,24 +3689,24 @@ class _DraggableShowHideState extends State<_DraggableShowHide> {
     );
     return TextButtonTheme(
       data: TextButtonThemeData(style: buttonStyle),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context)
-              .menuBarTheme
-              .style
-              ?.backgroundColor
-              ?.resolve(MaterialState.values.toSet()),
-          border: Border.all(
-            color: _ToolbarTheme.borderColor(context),
-            width: 1,
-          ),
+      child: ClipRRect(  //MARK: WU 拖动栏 拖动状态 会覆盖静止背景
           borderRadius: widget.borderRadius,
-        ),
-        child: SizedBox(
-          height: widget.isHorizontal ? 20 : null,
-          width: widget.isHorizontal ? null : 20,
-          child: child,
-        ),
+          clipBehavior: Clip.antiAlias,
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
+            child: Material(
+              color: Colors.red.withOpacity(0.08),
+              child: Padding(
+                  // padding: const EdgeInsets.all(6.0),
+                  padding: EdgeInsets.symmetric(horizontal: widget.isHorizontal ? 8 : 0, vertical: widget.isHorizontal ? 0 : 8,),
+                  child: SizedBox(
+                      height: widget.isHorizontal ? 24 : null,
+                      width: widget.isHorizontal ? null : 24,
+                      child: child,
+                  ),
+              ),
+            ),
+          ),
       ),
     );
   }
